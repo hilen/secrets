@@ -1,0 +1,15 @@
+import std.system
+import std.time
+
+test isolated_system_store {
+    expect(env("HILEN_TEST_KEYRING").value_or("") == "disposable")
+    store = secrets.system_store("dev.hilen.tests.{now.stamp}")?
+    expect(store.load?.value_or("missing") == "missing")
+    store.save("first")?
+    expect(store.load?.value_or("") == "first")
+    store.save("second")?
+    expect(store.load?.value_or("") == "second")
+    store.clear?
+    expect(store.load?.value_or("missing") == "missing")
+    store.clear?
+}

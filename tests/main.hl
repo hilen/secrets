@@ -1,0 +1,87 @@
+import std.file
+
+test encrypted_roundtrip {
+    path = temp_path(false)?
+    key: [U8] = []
+    for i = 0..32 {
+        key.append(U8(i))
+    }
+    store = secrets.encrypted_file("test", path, key)?
+    store.save("first")?
+    expect(store.load?.value_or("") == "first")
+    store.save("second")?
+    expect(store.load?.value_or("") == "second")
+    store.clear?
+    expect(store.load?.value_or("missing") == "missing")
+}
+
+expect_failure(store: secrets.Store) -> Result {
+    store.load {
+        Ok(_) {
+            return Err("unreadable file returned a value")
+        }
+        Err(why) {
+            if why != "cannot open sealed secret" {
+                return Err(why)
+            }
+        }
+    }
+    Ok
+}
+
+test encrypted_rejects_mismatches {
+    path = temp_path(false)?
+    key: [U8] = []
+    for i = 0..32 {
+        key.append(U8(i))
+    }
+    store = secrets.encrypted_file("alpha", path.clone(), key.clone())?
+    store.save("sample")?
+    first = read_bytes(path.clone())?
+    store.save("sample")?
+    bytes = read_bytes(path.clone())?
+    different = false
+    for i = 0..24 {
+        if first[i] != bytes[i] {
+            different = true
+        }
+    }
+    expect(different)
+    expect_failure(secrets.encrypted_file("beta", path.clone(), key.clone())?)?
+    key[0] = 123
+    expect_failure(secrets.encrypted_file("alpha", path.clone(), key)?)?
+    bytes[bytes.count - 1] = U8(255) xor bytes[bytes.count - 1]
+    write_bytes(path.clone(), bytes)?
+    expect_failure(store.clone())?
+    write_bytes(path.clone(), [1])?
+    expect_failure(store.clone())?
+    store.clear?
+}
+
+test encrypted_invalid_input {
+    secrets.encrypted_file("alpha", "unused", [0]) {
+        Ok(_) {
+            expect(false)
+        }
+        Err(_) {}
+    }
+    secrets.system_store("bad" + letter(0) + "slot") {
+        Ok(_) {
+            expect(false)
+        }
+        Err(_) {}
+    }
+    path = temp_path(true)?
+    key: [U8] = []
+    for i = 0..32 {
+        key.append(U8(i))
+    }
+    store = secrets.encrypted_file("alpha", path.clone(), key)?
+    store.save("test") {
+        Ok {
+            expect(false)
+        }
+        Err(_) {}
+    }
+    remove_folder(path)?
+}

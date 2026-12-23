@@ -1,0 +1,5 @@
+[package]
+name = "system_consumer"
+
+[dependencies]
+secrets = { path = "../.." }

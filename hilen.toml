@@ -1,0 +1,6 @@
+[package]
+name = "secrets"
+version = "0.1.0"
+
+[native]
+libsodium = ">=1.0.14"
