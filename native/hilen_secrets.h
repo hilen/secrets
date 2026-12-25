@@ -21,6 +21,20 @@ static const unsigned char *stored_bytes(StoredValue *v, size_t *count) {
 
 static bool stored_found(StoredValue *v) { return v->found; }
 
+static StoredValue *open_aes_gcm(const unsigned char *key, size_t key_size,
+                                 const unsigned char *nonce, size_t nonce_size,
+                                 const unsigned char *input, size_t size) {
+    const size_t tag = crypto_aead_aes256gcm_ABYTES;
+    if (key_size != crypto_aead_aes256gcm_KEYBYTES || nonce_size != crypto_aead_aes256gcm_NPUBBYTES ||
+        size < tag || sodium_init() < 0 || !crypto_aead_aes256gcm_is_available()) return NULL;
+    StoredValue *value = stored_new(size - tag);
+    if (!value) return NULL;
+    if (crypto_aead_aes256gcm_decrypt(value->data, NULL, NULL, input, size, NULL, 0, nonce, key) == 0)
+        return value;
+    stored_free(value);
+    return NULL;
+}
+
 static StoredValue *sealed_value(const char *slot, const unsigned char *key, size_t length,
                                  const unsigned char *input, size_t size, bool seal) {
     const size_t nonce = crypto_aead_xchacha20poly1305_ietf_NPUBBYTES;
